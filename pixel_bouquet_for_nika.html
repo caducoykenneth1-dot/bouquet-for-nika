@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pixel Bouquet for Nika</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --glass: rgba(14, 10, 18, 0.72);
+      --glass-hover: rgba(36, 22, 46, 0.92);
+      --border: rgba(232, 180, 206, 0.28);
+      --pink: #e88fb1;
+      --purple: #c28ce0;
+      --cream: #f8edf2;
+      --muted: #bfa6b6;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--cream);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      user-select: none;
+    }
+
+    canvas#scene {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    /* Overlay container never blocks canvas clicks */
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .hud-top {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      pointer-events: none;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--cream);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: background 0.16s ease, transform 0.1s ease, border-color 0.16s ease;
+    }
+
+    .hud-btn:hover {
+      background: var(--glass-hover);
+      border-color: rgba(232, 143, 177, 0.72);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.95);
+    }
+
+    .hud-btn.accent {
+      background: linear-gradient(135deg, rgba(181, 101, 125, 0.45), rgba(130, 74, 158, 0.45));
+      border-color: rgba(232, 143, 177, 0.54);
+    }
+
+    /* Bottom Floating Title */
+    .hud-bottom {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+      width: 92%;
+    }
+
+    .title-badge {
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(232, 180, 206, 0.22);
+      background: rgba(8, 6, 10, 0.78);
+      font-size: clamp(11px, 2.4vw, 14px);
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #f6e6ee;
+    }
+
+    .hint-text {
+      margin-top: 5px;
+      font-size: 10px;
+      color: rgba(191, 166, 182, 0.62);
+      letter-spacing: 0.06em;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(232, 143, 177, 0.52);
+      background: rgba(18, 12, 24, 0.94);
+      color: var(--cream);
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #toast.show {
+      opacity: 1;
+    }
+
+    /* Modals */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      max-height: 86vh;
+      overflow-y: auto;
+      padding: 22px 20px;
+      border-radius: 16px;
+      border: 1px solid rgba(232, 180, 206, 0.32);
+      background: rgba(14, 10, 18, 0.96);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.88);
+      color: var(--cream);
+      pointer-events: auto;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--cream);
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close:hover {
+      background: rgba(232, 143, 177, 0.24);
+    }
+
+    .modal-card h2 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      color: #f8e6ef;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .modal-sub {
+      margin: 0 0 14px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .letter-body {
+      margin: 12px 0 16px;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(232, 180, 206, 0.18);
+      background: rgba(255, 255, 255, 0.03);
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: #f2dfe8;
+      white-space: pre-wrap;
+    }
+
+    .letter-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .letter-sign {
+      font-size: 12px;
+      color: var(--purple);
+      font-style: italic;
+    }
+
+    .field {
+      margin-bottom: 11px;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .field input,
+    .field textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(232, 180, 206, 0.26);
+      background: rgba(6, 4, 8, 0.92);
+      color: var(--cream);
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+      resize: vertical;
+    }
+
+    .field input:focus,
+    .field textarea:focus {
+      border-color: var(--pink);
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #b5657d, #7e4b96);
+      color: #fff;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.92;
+    }
+
+    .wax-seal {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #d9648a, #8c2848);
+      border: 2px solid #f0b0c8;
+      color: #fff;
+      font-size: 15px;
+      margin-bottom: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    @media (max-width: 560px) {
+      .hud-btn span.lbl {
+        display: none;
+      }
+      .hud-btn {
+        padding: 7px 9px;
+      }
+    }
+
+    /* ------------------------------------------------------------------
+       RETRO 16-BIT RPG INTRO SPEECH OVERLAY
+       ------------------------------------------------------------------ */
+    #speechOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding: 16px 14px 22px;
+      background: radial-gradient(circle at 50% 38%, rgba(28, 16, 40, 0.28), rgba(0, 0, 0, 0.72));
+      transition: opacity 0.55s ease, transform 0.55s ease;
+      pointer-events: auto;
+    }
+
+    #speechOverlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(22px);
+    }
+
+    .rpg-skip-btn {
+      position: fixed;
+      top: 62px;
+      right: 16px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(232, 180, 206, 0.28);
+      background: rgba(14, 10, 22, 0.75);
+      color: #c8b2c4;
+      font-family: inherit;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+
+    .rpg-skip-btn:hover {
+      background: rgba(42, 24, 54, 0.92);
+      color: #fff;
+    }
+
+    .rpg-stage {
+      position: relative;
+      width: 100%;
+      max-width: 760px;
+      display: flex;
+      align-items: flex-end;
+      gap: 0;
+    }
+
+    .rpg-avatar-wrap {
+      position: relative;
+      flex: 0 0 auto;
+      width: 148px;
+      height: 164px;
+      margin-right: -18px;
+      margin-bottom: -4px;
+      z-index: 3;
+      pointer-events: none;
+      transform-origin: center bottom;
+      transition: transform 0.12s ease;
+    }
+
+    .rpg-avatar-wrap.talking {
+      animation: avatarBob 0.28s infinite alternate ease-in-out;
+    }
+
+    @keyframes avatarBob {
+      from {
+        transform: translateY(0px) scaleY(1);
+      }
+      to {
+        transform: translateY(-4px) scaleY(1.02);
+      }
+    }
+
+    #kennethCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.85));
+    }
+
+    .rpg-dialogue-box {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 142px;
+      padding: 20px 18px 16px 28px;
+      background: rgba(16, 12, 28, 0.94);
+      border: 3px solid #d6b8e0;
+      box-shadow:
+        inset 0 0 0 3px #2c1e42,
+        inset 0 0 0 5px #8a6ca8,
+        0 14px 40px rgba(0, 0, 0, 0.92);
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 2;
+    }
+
+    .rpg-nameplate {
+      position: absolute;
+      top: -15px;
+      left: 24px;
+      padding: 3px 12px;
+      background: linear-gradient(180deg, #b5657d, #7e4b96);
+      border: 2px solid #f4dff0;
+      box-shadow: 0 3px 0 #1b1026;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      border-radius: 3px;
+    }
+
+    .rpg-page-ind {
+      position: absolute;
+      top: -12px;
+      right: 14px;
+      padding: 2px 8px;
+      background: #140e22;
+      border: 1px solid rgba(232, 180, 206, 0.45);
+      color: #d9bed4;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      border-radius: 3px;
+    }
+
+    #speechText {
+      margin: 0;
+      font-size: clamp(12px, 2.2vw, 14px);
+      line-height: 1.62;
+      color: #faf0f6;
+      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
+      min-height: 62px;
+    }
+
+    .rpg-cursor {
+      display: inline-block;
+      width: 7px;
+      height: 13px;
+      background: #e88fb1;
+      margin-left: 3px;
+      vertical-align: -2px;
+      animation: blinkCursor 0.6s infinite;
+    }
+
+    @keyframes blinkCursor {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .rpg-actions {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .rpg-btn {
+      padding: 7px 14px;
+      border-radius: 4px;
+      border: 2px solid #f0c6dc;
+      background: #2b1d40;
+      color: #fff;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #10091c;
+      transition: transform 0.1s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .rpg-btn:hover {
+      background: #3e285e;
+    }
+
+    .rpg-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #10091c;
+    }
+
+    .rpg-btn.receive {
+      background: linear-gradient(135deg, #d95d8c, #9b52c4);
+      border-color: #ffe3f0;
+      box-shadow: 0 0 16px rgba(232, 143, 177, 0.55), 0 3px 0 #381436;
+      animation: receivePulse 1.5s infinite ease-in-out;
+    }
+
+    @keyframes receivePulse {
+      0%, 100% { box-shadow: 0 0 14px rgba(232, 143, 177, 0.45), 0 3px 0 #381436; }
+      50% { box-shadow: 0 0 24px rgba(232, 143, 177, 0.9), 0 3px 0 #381436; }
+    }
+
+    @media (max-width: 560px) {
+      .rpg-stage {
+        flex-direction: column;
+        align-items: center;
+      }
+      .rpg-avatar-wrap {
+        width: 116px;
+        height: 128px;
+        margin-right: 0;
+        margin-bottom: -14px;
+      }
+      .rpg-dialogue-box {
+        width: 100%;
+        padding: 22px 14px 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <!-- Minimal Non-Blocking HUD -->
+  <div class="hud-layer">
+    <nav class="hud-top" aria-label="Bouquet controls">
+      <div class="hud-group">
+        <button id="spinBtn" class="hud-btn accent" type="button" title="Spin or Pause">
+          <span id="spinIcon">&#10227;</span><span id="spinLbl" class="lbl">Spin</span>
+        </button>
+        <button id="replayBtn" class="hud-btn" type="button" title="Replay Bloom">
+          <span>&#9654;</span><span class="lbl">Replay Bloom</span>
+        </button>
+        <button id="soundBtn" class="hud-btn" type="button" title="Sound Toggle">
+          <span id="soundIcon">&#128263;</span><span id="soundLbl" class="lbl">Sound</span>
+        </button>
+        <button id="replaySpeechBtn" class="hud-btn" type="button" title="Replay Speech">
+          <span>&#128172;</span><span class="lbl">Replay Speech</span>
+        </button>
+      </div>
+      <div class="hud-group">
+        <button id="letterBtn" class="hud-btn accent" type="button" title="Love Note">
+          <span>&#9829;</span><span class="lbl">Love Note</span>
+        </button>
+        <button id="shareBtn" class="hud-btn" type="button" title="Customize & Share">
+          <span>&#10024;</span><span class="lbl">Customize &amp; Share</span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="hud-bottom">
+      <div id="titleBadge" class="title-badge">PIXEL BOUQUET FOR NIKA</div>
+      <div class="hint-text">Drag to spin &bull; Tap any flower or unicorn</div>
+    </div>
+  </div>
+
+  <!-- Retro 16-Bit RPG Intro Speech Overlay -->
+  <div id="speechOverlay" aria-live="polite">
+    <button id="skipSpeechBtn" class="rpg-skip-btn" type="button">Skip Intro</button>
+    <div class="rpg-stage">
+      <div id="avatarWrap" class="rpg-avatar-wrap">
+        <canvas id="kennethCanvas" width="48" height="52"></canvas>
+      </div>
+      <div id="dialogueBox" class="rpg-dialogue-box" title="Tap to continue">
+        <span class="rpg-nameplate">KENNETH</span>
+        <span id="speechPageInd" class="rpg-page-ind">1 / 3</span>
+        <p id="speechText"></p>
+        <div class="rpg-actions">
+          <button id="speechNextBtn" class="rpg-btn" type="button">Next &#9654;</button>
+          <button id="speechReceiveBtn" class="rpg-btn receive" type="button" style="display:none;">Receive Flowers &#128144;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <!-- Wax-Sealed Love Note Modal -->
+  <div id="letterModal" class="modal-overlay">
+    <div class="modal-card">
+      <button id="closeLetterBtn" class="modal-close" type="button" aria-label="Close">&times;</button>
+      <div style="text-align:center;">
+        <div class="wax-seal">&#9829;</div>
+        <h2 id="letterHeading">PIXEL BOUQUET FOR NIKA</h2>
+      </div>
+      <div id="letterBody" class="letter-body"></div>
+      <div class="letter-footer">
+        <span id="letterSign" class="letter-sign">— Kenneth</span>
+        <button id="hugBtn" class="hud-btn accent" type="button">Send Hug &#9829;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Flower Note Modal -->
+  <div id="flowerModal" class="modal-overlay">
+    <div class="modal-card" style="max-width:340px;text-align:center;">
+      <button id="closeFlowerBtn" class="modal-close" type="button" aria-label="Close">&times;</button>
+      <h2 id="flowerName">Stargazer Lily</h2>
+      <div id="flowerNoteText" class="letter-body" style="text-align:center;"></div>
+      <button id="nextFlowerBtn" class="btn-primary" type="button">Next Flower Note</button>
+    </div>
+  </div>
+
+  <!-- Customize & Share Modal -->
+  <div id="shareModal" class="modal-overlay">
+    <div class="modal-card">
+      <button id="closeShareBtn" class="modal-close" type="button" aria-label="Close">&times;</button>
+      <h2>Customize &amp; Share</h2>
+      <p class="modal-sub">All edits are saved directly into the URL hash (#...) — zero server needed.</p>
+      <div class="field">
+        <label for="inTitle">Title</label>
+        <input id="inTitle" type="text" maxlength="48" />
+      </div>
+      <div class="field">
+        <label for="inSender">Signed By</label>
+        <input id="inSender" type="text" maxlength="40" />
+      </div>
+      <div class="field">
+        <label for="inNote">Love Note</label>
+        <textarea id="inNote" rows="4" maxlength="900"></textarea>
+      </div>
+      <div class="field">
+        <label for="inFlowerNotes">Flower Notes (one per line)</label>
+        <textarea id="inFlowerNotes" rows="4" maxlength="1000"></textarea>
+      </div>
+      <button id="copyShareBtn" class="btn-primary" type="button">Copy Share Link</button>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+    (function () {
+      /* ---------------------------------------------------------------------
+         1. DEFAULT DATA & SAFE URL HASH STATE
+         --------------------------------------------------------------------- */
+      var DEFAULT_FLOWER_NOTES = [
+        "Hi Ga, I love you so much. I know gamay ra kaayo ni, but I made this for you. Even though I used AI to help build it, every part of this comes from a genuine place in my heart.",
+        "Every time we play Minecraft together, I truly treasure those memories. Bahala magsige tag fight or argue sometimes—I know it only happens because we genuinely care about each other. I love you so much.",
+        "I saw what you sent on Instagram, so just to make it up to you pud, I made this for you. Gikasakitan pa nako ni ug customize with AI 'cause I really wanted it to be special para nimo. Kabalo ko this might not seem like much, but it's a small thing I could put together just for you."
+      ];
+
+      var FLOWER_TITLES = [
+        'Pink Stargazer Lily',
+        'Purple Stargazer Lily',
+        'Dusty Blush Rose',
+        'Royal Amethyst Rose',
+        'Lavender Garden Rose',
+        'Deep Rose Blossom'
+      ];
+
+      var DEFAULTS = {
+        title: 'PIXEL BOUQUET FOR NIKA',
+        sender: 'Kenneth',
+        note:
+          "Hi Ga, I love you so much. I know gamay ra kaayo ni, but I made this for you. Even though I used AI to help build it, every part of this comes from a genuine place in my heart.\n\n" +
+          "Every time we play Minecraft together, I truly treasure those memories. Bahala magsige tag fight or argue sometimes—I know it only happens because we genuinely care about each other. I love you so much.\n\n" +
+          "I saw what you sent on Instagram, so just to make it up to you pud, I made this for you. Gikasakitan pa nako ni ug customize with AI 'cause I really wanted it to be special para nimo. Kabalo ko this might not seem like much, but it's a small thing I could put together just for you.",
+        flowerNotes: DEFAULT_FLOWER_NOTES.slice()
+      };
+
+      function encodeState(obj) {
+        return btoa(unescape(encodeURIComponent(JSON.stringify(obj))));
+      }
+
+      function decodeState(raw) {
+        try {
+          var parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+          return parsed && typeof parsed === 'object' ? parsed : null;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function loadGiftState() {
+        var out = {
+          title: DEFAULTS.title,
+          sender: DEFAULTS.sender,
+          note: DEFAULTS.note,
+          flowerNotes: DEFAULTS.flowerNotes.slice()
+        };
+        try {
+          var hash = window.location.hash ? window.location.hash.substring(1) : '';
+          if (hash) {
+            var data = decodeState(hash);
+            if (data) {
+              if (typeof data.title === 'string' && data.title.trim()) out.title = data.title.trim();
+              if (typeof data.sender === 'string' && data.sender.trim()) out.sender = data.sender.trim();
+              if (typeof data.note === 'string' && data.note.trim()) out.note = data.note.trim();
+              if (Array.isArray(data.flowerNotes) && data.flowerNotes.length > 0) {
+                var cleaned = data.flowerNotes.map(function (s) { return String(s || '').trim(); }).filter(Boolean);
+                if (cleaned.length > 0) out.flowerNotes = cleaned;
+              }
+            }
+          }
+        } catch (err) {
+          /* ignore malformed hash */
+        }
+        return out;
+      }
+
+      var gift = loadGiftState();
+
+      /* ---------------------------------------------------------------------
+         2. MATH & COLOR HELPERS
+         --------------------------------------------------------------------- */
+      function clamp(v, lo, hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function hash2(a, b) {
+        var x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453123;
+        return x - Math.floor(x);
+      }
+
+      function mixRGB(c1, c2, t) {
+        return [
+          Math.round(c1[0] + (c2[0] - c1[0]) * t),
+          Math.round(c1[1] + (c2[1] - c1[1]) * t),
+          Math.round(c1[2] + (c2[2] - c1[2]) * t)
+        ];
+      }
+
+      function makeBasis(dx, dy, dz) {
+        var len = Math.hypot(dx, dy, dz) || 1;
+        var fx = dx / len, fy = dy / len, fz = dz / len;
+        var ux = 0, uy = 1, uz = 0;
+        var rx = uy * fz - uz * fy;
+        var ry = uz * fx - ux * fz;
+        var rz = ux * fy - uy * fx;
+        var rLen = Math.hypot(rx, ry, rz);
+        if (rLen < 0.01) {
+          rx = 1; ry = 0; rz = 0;
+        } else {
+          rx /= rLen; ry /= rLen; rz /= rLen;
+        }
+        var vx = fy * rz - fz * ry;
+        var vy = fz * rx - fx * rz;
+        var vz = fx * ry - fy * rx;
+        return { fx: fx, fy: fy, fz: fz, rx: rx, ry: ry, rz: rz, vx: vx, vy: vy, vz: vz };
+      }
+
+      /* ---------------------------------------------------------------------
+         3. DOM REFERENCES
+         --------------------------------------------------------------------- */
+      var canvas = document.getElementById('scene');
+      var ctx = canvas.getContext('2d');
+      var spinBtn = document.getElementById('spinBtn');
+      var spinIcon = document.getElementById('spinIcon');
+      var spinLbl = document.getElementById('spinLbl');
+      var replayBtn = document.getElementById('replayBtn');
+      var letterBtn = document.getElementById('letterBtn');
+      var shareBtn = document.getElementById('shareBtn');
+      var soundBtn = document.getElementById('soundBtn');
+      var soundIcon = document.getElementById('soundIcon');
+      var soundLbl = document.getElementById('soundLbl');
+      var replaySpeechBtn = document.getElementById('replaySpeechBtn');
+      var titleBadge = document.getElementById('titleBadge');
+      var toastEl = document.getElementById('toast');
+
+      var speechOverlay = document.getElementById('speechOverlay');
+      var skipSpeechBtn = document.getElementById('skipSpeechBtn');
+      var avatarWrap = document.getElementById('avatarWrap');
+      var kennethCanvas = document.getElementById('kennethCanvas');
+      var kennethCtx = kennethCanvas ? kennethCanvas.getContext('2d') : null;
+      var dialogueBox = document.getElementById('dialogueBox');
+      var speechPageInd = document.getElementById('speechPageInd');
+      var speechTextEl = document.getElementById('speechText');
+      var speechNextBtn = document.getElementById('speechNextBtn');
+      var speechReceiveBtn = document.getElementById('speechReceiveBtn');
+
+      var letterModal = document.getElementById('letterModal');
+      var closeLetterBtn = document.getElementById('closeLetterBtn');
+      var letterHeading = document.getElementById('letterHeading');
+      var letterBody = document.getElementById('letterBody');
+      var letterSign = document.getElementById('letterSign');
+      var hugBtn = document.getElementById('hugBtn');
+
+      var flowerModal = document.getElementById('flowerModal');
+      var closeFlowerBtn = document.getElementById('closeFlowerBtn');
+      var flowerNameEl = document.getElementById('flowerName');
+      var flowerNoteText = document.getElementById('flowerNoteText');
+      var nextFlowerBtn = document.getElementById('nextFlowerBtn');
+
+      var shareModal = document.getElementById('shareModal');
+      var closeShareBtn = document.getElementById('closeShareBtn');
+      var inTitle = document.getElementById('inTitle');
+      var inSender = document.getElementById('inSender');
+      var inNote = document.getElementById('inNote');
+      var inFlowerNotes = document.getElementById('inFlowerNotes');
+      var copyShareBtn = document.getElementById('copyShareBtn');
+
+      var toastTimer = null;
+      var lastFlowerIdx = 0;
+
+      function syncGiftUI() {
+        document.title = gift.title;
+        titleBadge.textContent = gift.title;
+        letterHeading.textContent = gift.title;
+        letterBody.textContent = gift.note;
+        letterSign.textContent = '— ' + gift.sender;
+        inTitle.value = gift.title;
+        inSender.value = gift.sender;
+        inNote.value = gift.note;
+        inFlowerNotes.value = gift.flowerNotes.join('\n');
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.remove('show');
+        }, 2400);
+      }
+
+      /* ---------------------------------------------------------------------
+         4. DPR-SAFE CANVAS RESIZING
+         --------------------------------------------------------------------- */
+      var viewW = 800;
+      var viewH = 600;
+      var dpr = 1;
+      var centerX = 400;
+      var centerY = 300;
+      var scale = 155;
+
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = window.innerWidth || document.documentElement.clientWidth || 800;
+        viewH = window.innerHeight || document.documentElement.clientHeight || 600;
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        canvas.style.width = viewW + 'px';
+        canvas.style.height = viewH + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        var minDim = Math.min(viewW, viewH);
+        scale = clamp(minDim * 0.265, 106, 232);
+        centerX = viewW * 0.5;
+        centerY = viewH * 0.42;
+      }
+
+      /* ---------------------------------------------------------------------
+         5. 3D WOVEN-MOSAIC POINT CLOUD GEOMETRY
+         --------------------------------------------------------------------- */
+      var tiles = [];
+      var flowerAnchors = [];
+      var bursts = [];
+
+      // Fixed studio lighting vectors
+      var KEY_X = 0.34, KEY_Y = -0.48, KEY_Z = 0.81;
+      var RIM_X = -0.60, RIM_Y = -0.20, RIM_Z = -0.77;
+
+      // Palette matching halilcolak.dev / diamondart.dev reference
+      var WRAP_MAUVE  = [157, 107, 124];
+      var WRAP_ROSE   = [184, 130, 148];
+      var WRAP_DEEP   = [125, 79, 96];
+      var WRAP_TAUPE  = [201, 154, 169];
+      var WRAP_SHADOW = [92, 54, 69];
+
+      var BASE_MAIN   = [181, 101, 125];
+      var BASE_DARK   = [150, 74, 98];
+      var BASE_LIGHT  = [208, 131, 152];
+
+      var RIB_LIGHT   = [242, 237, 240];
+      var RIB_MID     = [216, 207, 212];
+      var RIB_SHADE   = [181, 168, 176];
+
+      function addPoint(x, y, z, nx, ny, nz, rgb, size, order, type, flowerIdx) {
+        var nLen = Math.hypot(nx, ny, nz) || 1;
+        tiles.push({
+          x: x, y: y, z: z,
+          nx: nx / nLen, ny: ny / nLen, nz: nz / nLen,
+          r: rgb[0], g: rgb[1], b: rgb[2],
+          size: size,
+          order: clamp(order, 0, 1),
+          type: type, // 'wrapH' | 'wrapV' | 'ribbon' | 'baseH' | 'baseV' | 'flower' | 'shadow'
+          flowerIdx: typeof flowerIdx === 'number' ? flowerIdx : -1,
+          px: 0, py: 0, pz: 0, ps: 1
+        });
+      }
+
+      function buildWrapperAndHandle() {
+        // 1. Dusty-mauve / blush / plum basket-weave tapered funnel cone with curved U-shaped lip
+        var rows = 42;
+        for (var r = 0; r < rows; r++) {
+          var v = r / (rows - 1);
+          var yBase = lerp(0.06, 1.54, v);
+          var curve = Math.pow(v, 0.80);
+          var radX = lerp(1.26, 0.23, curve);
+          var radZ = lerp(1.16, 0.21, curve);
+          var cols = Math.max(22, Math.round(lerp(88, 26, v)));
+
+          for (var c = 0; c < cols; c++) {
+            var u = c / cols;
+            var ang = u * Math.PI * 2;
+            var ca = Math.cos(ang);
+            var sa = Math.sin(ang);
+
+            var frontDip = Math.max(0, sa) * 0.14;
+            var sideWing = Math.abs(ca) * 0.08;
+            var scallop = (1 - v) * (sideWing - frontDip + 0.024 * Math.sin(ang * 6));
+
+            var isHoriz = ((r + c) & 1) === 0;
+            var col = isHoriz ? mixRGB(WRAP_MAUVE, WRAP_ROSE, 0.55) : mixRGB(WRAP_DEEP, WRAP_MAUVE, 0.5);
+            if (r < 2) {
+              col = mixRGB(col, WRAP_TAUPE, 0.65);
+            } else if (hash2(r * 3, c * 7) > 0.72) {
+              col = mixRGB(col, WRAP_SHADOW, 0.35);
+            }
+
+            var distOrder = (1 - v) * 0.34 + Math.abs(ca) * 0.08 + hash2(r, c) * 0.05;
+            addPoint(
+              ca * radX, yBase - scallop, sa * radZ,
+              ca, 0.30, sa,
+              col, 1.0, distOrder, isHoriz ? 'wrapH' : 'wrapV', -1
+            );
+          }
+        }
+
+        // 2. Pearly-white satin ribbon band pinched at the waist
+        for (var rr = 0; rr < 6; rr++) {
+          var rv = rr / 5;
+          var ry = lerp(1.50, 1.67, rv);
+          var rRad = 0.25 + Math.sin(rv * Math.PI) * 0.022;
+          for (var rc = 0; rc < 38; rc++) {
+            var rang = (rc / 38) * Math.PI * 2;
+            var rca = Math.cos(rang);
+            var rsa = Math.sin(rang);
+            var rCol = (rr & 1) === 0 ? RIB_LIGHT : mixRGB(RIB_SHADE, RIB_MID, 0.7);
+            addPoint(
+              rca * rRad, ry, rsa * rRad,
+              rca, 0.02, rsa,
+              rCol, 0.9, 0.08 + hash2(rr, rc) * 0.05, 'ribbon', -1
+            );
+          }
+        }
+
+        // 3D bow and fluttering tails on the right side
+        var bowLoops = [
+          { cx: 0.25, cy: 1.54, cz: 0.22, rx: 0.16, ry: 0.08, tilt: -0.32 },
+          { cx: 0.18, cy: 1.63, cz: 0.27, rx: 0.13, ry: 0.065, tilt: 0.34 }
+        ];
+        for (var bl = 0; bl < bowLoops.length; bl++) {
+          var lp = bowLoops[bl];
+          for (var ai = 0; ai < 22; ai++) {
+            var aa = (ai / 22) * Math.PI * 2;
+            var lx = Math.cos(aa) * lp.rx;
+            var ly = Math.sin(aa) * lp.ry;
+            var wx = lp.cx + lx * Math.cos(lp.tilt) - ly * Math.sin(lp.tilt);
+            var wy = lp.cy + lx * Math.sin(lp.tilt) + ly * Math.cos(lp.tilt);
+            var wz = lp.cz + Math.sin(aa) * 0.032;
+            addPoint(wx, wy, wz, 0.45, -0.08, 0.89, ai % 2 === 0 ? RIB_LIGHT : RIB_MID, 0.95, 0.14 + hash2(ai, bl) * 0.05, 'ribbon', -1);
+          }
+        }
+        for (var tIdx = 0; tIdx < 2; tIdx++) {
+          var shift = tIdx === 0 ? 0.09 : 0.00;
+          for (var ts = 0; ts < 18; ts++) {
+            var tf = ts / 17;
+            var tx = 0.23 + shift + tf * (0.16 + tIdx * 0.04) + Math.sin(tf * 5.2 + tIdx) * 0.028;
+            var ty = 1.65 + tf * (0.40 + tIdx * 0.06);
+            var tz = 0.23 + Math.cos(tf * 3.5 + tIdx) * 0.05;
+            var tCol = mixRGB(RIB_SHADE, RIB_LIGHT, 0.45 + (1 - tf) * 0.5);
+            addPoint(tx, ty, tz, 0.35, 0.04, 0.93, tCol, 0.9, 0.18 + tf * 0.06, 'ribbon', -1);
+          }
+        }
+
+        // 3. Flared, ruffled bottom handle base with radial pleats
+        var bRows = 18;
+        for (var br = 0; br < bRows; br++) {
+          var bv = br / (bRows - 1);
+          var by = lerp(1.66, 2.28, bv);
+          var flare = Math.sin(bv * Math.PI * 0.90);
+          var bRadX = 0.22 + flare * 0.39;
+          var bRadZ = 0.20 + flare * 0.35;
+          var bCols = Math.max(22, Math.round(lerp(24, 52, flare)));
+
+          for (var bc = 0; bc < bCols; bc++) {
+            var bu = bc / bCols;
+            var bang = bu * Math.PI * 2;
+            var bca = Math.cos(bang);
+            var bsa = Math.sin(bang);
+            var pleat = Math.sin(bang * 10) * 0.036 * bv;
+            var isHorizB = ((br + bc) & 1) === 0;
+            var bCol = isHorizB ? mixRGB(BASE_MAIN, BASE_LIGHT, 0.52) : mixRGB(BASE_DARK, BASE_MAIN, 0.48);
+            if (pleat < -0.01) bCol = mixRGB(bCol, WRAP_SHADOW, 0.36);
+
+            addPoint(
+              bca * (bRadX + pleat), by, bsa * (bRadZ + pleat),
+              bca, 0.15, bsa,
+              bCol, 1.0, 0.04 + bv * 0.22 + hash2(br + 40, bc) * 0.05, isHorizB ? 'baseH' : 'baseV', -1
+            );
+          }
+        }
+      }
+
+      function addStargazerLily(cx, cy, cz, lilyScale, rotZ, isPurple) {
+        var idx = flowerAnchors.length;
+        var label = isPurple ? 'Purple Stargazer Lily' : 'Pink Stargazer Lily';
+        flowerAnchors.push({ ax: cx, ay: cy, az: cz, noteIdx: idx, label: label, sx: 0, sy: 0, sz: -99 });
+
+        var b = makeBasis(cx, cy + 0.32, cz);
+        var rimCol    = isPurple ? [238, 224, 250] : [252, 240, 246];
+        var midCol    = isPurple ? [168, 78, 214]  : [228, 72, 138];
+        var deepCol   = isPurple ? [102, 32, 142]  : [168, 28, 86];
+        var throatCol = [102, 117, 84];
+        var stamenCol = [232, 198, 116];
+
+        for (var p = 0; p < 6; p++) {
+          var pAng = rotZ + (p / 6) * Math.PI * 2;
+          var cosA = Math.cos(pAng);
+          var sinA = Math.sin(pAng);
+
+          for (var ir = 1; ir <= 10; ir++) {
+            var rf = ir / 10;
+            var halfW = Math.sin(rf * Math.PI * 0.88) * 0.27 * lilyScale;
+            var stepsW = Math.max(1, Math.round(halfW / (0.042 * lilyScale)));
+            var pzLocal = (Math.sin(rf * Math.PI * 0.72) * 0.16 - rf * rf * 0.07) * lilyScale;
+
+            for (var iw = -stepsW; iw <= stepsW; iw++) {
+              var wf = stepsW === 0 ? 0 : iw / stepsW;
+              var pr = rf * lilyScale;
+              var pw = wf * halfW;
+              var u = cosA * pr - sinA * pw;
+              var v = sinA * pr + cosA * pw;
+              var w = pzLocal - wf * wf * 0.045 * lilyScale;
+
+              var absW = Math.abs(wf);
+              var col;
+              if (rf < 0.20) {
+                col = mixRGB(throatCol, midCol, rf / 0.20);
+              } else {
+                var rimBlend = clamp((absW - 0.56) / 0.44, 0, 1);
+                var tipBlend = clamp((rf - 0.74) / 0.26, 0, 1);
+                col = mixRGB(midCol, deepCol, Math.max(0, 0.52 - absW) * (1 - rf * 0.45));
+                col = mixRGB(col, rimCol, Math.max(rimBlend, tipBlend * 0.78));
+                if (rf < 0.68 && absW < 0.52 && hash2(p * 23 + ir, iw + 17) > 0.79) {
+                  col = mixRGB(col, [48, 16, 36], 0.8);
+                }
+              }
+
+              var order = 0.42 + rf * 0.36 + hash2(ir + p * 7, iw + 5) * 0.08;
+              addPoint(
+                cx + b.rx * u + b.vx * v + b.fx * w,
+                cy + b.ry * u + b.vy * v + b.fy * w,
+                cz + b.rz * u + b.vz * v + b.fz * w,
+                b.fx + b.rx * u * 0.28, b.fy + b.ry * u * 0.28, b.fz + b.rz * u * 0.28,
+                col, 0.96, order, 'flower', idx
+              );
+            }
+          }
+        }
+
+        // Golden / pale-green stamens
+        for (var st = 0; st < 6; st++) {
+          var sAng = rotZ + st * (Math.PI / 3) + 0.22;
+          for (var sd = 1; sd <= 3; sd++) {
+            var sf = sd / 3;
+            var su = Math.cos(sAng) * sf * 0.22 * lilyScale;
+            var sv = Math.sin(sAng) * sf * 0.22 * lilyScale;
+            var sw = 0.14 * lilyScale + sf * 0.10 * lilyScale;
+            addPoint(
+              cx + b.rx * su + b.vx * sv + b.fx * sw,
+              cy + b.ry * su + b.vy * sv + b.fy * sw,
+              cz + b.rz * su + b.vz * sv + b.fz * sw,
+              b.fx, b.fy, b.fz,
+              sd === 3 ? [164, 92, 54] : stamenCol,
+              0.78, 0.76 + sd * 0.04, 'flower', idx
+            );
+          }
+        }
+      }
+
+      function addRose3D(cx, cy, cz, rScale, palette, label) {
+        var idx = flowerAnchors.length;
+        flowerAnchors.push({ ax: cx, ay: cy, az: cz, noteIdx: idx, label: label, sx: 0, sy: 0, sz: -99 });
+
+        var b = makeBasis(cx, cy + 0.30, cz);
+        var rings = 5;
+        for (var r = 0; r < rings; r++) {
+          var rf = (r + 1) / rings;
+          var rad = rf * rScale * 0.84;
+          var count = Math.max(7, Math.round(rf * 20));
+          for (var i = 0; i < count; i++) {
+            var ang = (i / count) * Math.PI * 2 + r * 0.72;
+            var wave = Math.sin(ang * 5 + r) * 0.03 * rScale;
+            var u = Math.cos(ang) * (rad + wave);
+            var v = Math.sin(ang) * (rad + wave) * 0.92;
+            var w = Math.cos(rf * Math.PI * 0.5) * 0.23 * rScale;
+            var col = mixRGB(palette.inner, palette.outer, Math.pow(rf, 0.84));
+            if (rf > 0.68 && hash2(r * 13, i) > 0.52) col = mixRGB(col, palette.rim, 0.55);
+
+            var order = 0.36 + rf * 0.38 + hash2(i, r + 31) * 0.10;
+            addPoint(
+              cx + b.rx * u + b.vx * v + b.fx * w,
+              cy + b.ry * u + b.vy * v + b.fy * w,
+              cz + b.rz * u + b.vz * v + b.fz * w,
+              b.fx + b.rx * u * 0.36, b.fy + b.ry * u * 0.36, b.fz + b.rz * u * 0.36,
+              col, 0.98, order, 'flower', idx
+            );
+          }
+        }
+      }
+
+      function buildFlowerDome() {
+        var cavityA = [30, 17, 22];
+        var cavityB = [50, 26, 36];
+        var sageA   = [74, 92, 68];
+        var sageB   = [102, 117, 84];
+
+        for (var i = 0; i < 420; i++) {
+          var theta = hash2(i, 1) * Math.PI * 2;
+          var phi = Math.acos(lerp(-0.18, 1.0, hash2(i, 2)));
+          var rad = 0.70 + hash2(i, 3) * 0.36;
+          var fx = rad * Math.sin(phi) * Math.cos(theta) * 1.12;
+          var fy = -0.05 - rad * Math.cos(phi) * 0.85;
+          var fz = rad * Math.sin(phi) * Math.sin(theta) * 1.04;
+          var pick = hash2(i, 4);
+          var fCol = pick < 0.56 ? (pick < 0.28 ? cavityA : cavityB) : (pick < 0.78 ? sageA : sageB);
+          addPoint(fx, fy, fz, fx, fy + 0.2, fz, fCol, 1.12, 0.26 + hash2(i, 5) * 0.2, 'shadow', -1);
+        }
+
+        var lilies = [
+          { t: 0.00, p: 0.62, purple: false },
+          { t: 1.05, p: 0.72, purple: true },
+          { t: 2.08, p: 0.64, purple: false },
+          { t: 3.14, p: 0.70, purple: true },
+          { t: 4.18, p: 0.65, purple: false },
+          { t: 5.24, p: 0.74, purple: true },
+          { t: 0.52, p: 0.24, purple: false },
+          { t: 3.66, p: 0.26, purple: true }
+        ];
+        for (var li = 0; li < lilies.length; li++) {
+          var la = lilies[li];
+          var lr = 1.18;
+          addStargazerLily(
+            lr * Math.sin(la.p) * Math.sin(la.t) * 1.08,
+            -0.12 - lr * Math.cos(la.p) * 0.84,
+            lr * Math.sin(la.p) * Math.cos(la.t) * 1.02,
+            0.47, li * 0.66, la.purple
+          );
+        }
+
+        var palettes = [
+          { name: 'Dusty Blush Rose',     inner: [125, 62, 92],  outer: [216, 152, 180], rim: [248, 224, 236] },
+          { name: 'Deep Rose Blossom',    inner: [138, 34, 76],  outer: [222, 98, 148],  rim: [252, 206, 224] },
+          { name: 'Royal Amethyst Rose',  inner: [76, 28, 112],  outer: [158, 82, 204],  rim: [224, 192, 244] },
+          { name: 'Lavender Garden Rose', inner: [108, 66, 142], outer: [198, 162, 226], rim: [242, 226, 252] }
+        ];
+        for (var ri = 0; ri < 18; ri++) {
+          var rt = (ri / 18) * Math.PI * 2 + 0.17;
+          var rp = ri % 2 === 0 ? 1.04 : 0.46;
+          var rr = ri % 2 === 0 ? 1.12 : 1.06;
+          var pal = palettes[ri % palettes.length];
+          addRose3D(
+            rr * Math.sin(rp) * Math.sin(rt) * 1.10,
+            -0.06 - rr * Math.cos(rp) * 0.82,
+            rr * Math.sin(rp) * Math.cos(rt) * 1.04,
+            0.35, pal, pal.name
+          );
+        }
+      }
+
+      /* ---------------------------------------------------------------------
+         6. TWO FLYING WINGED UNICORN PLUSHIES
+         --------------------------------------------------------------------- */
+      var unicornHits = [
+        { x: 0, y: 0, r: 42, msg: 'Soft sparkle hug from Pearl Unicorn!' },
+        { x: 0, y: 0, r: 42, msg: 'Sweet wishes from Lilac Unicorn!' }
+      ];
+
+      function drawUnicorn(cx, cy, u, isLilac, wingPhase, flip) {
+        var body = isLilac ? '#ebe0f7' : '#f7f0f3';
+        var shade = isLilac ? '#c5b0de' : '#d8c3cc';
+        var maneA = '#e88fb1';
+        var maneB = isLilac ? '#9e5ec9' : '#c28ce0';
+        var maneC = '#98dff4';
+        var flap = Math.sin(wingPhase) * 3.4 * u;
+
+        function px(gx, gy, w, h, col) {
+          var sx = cx + (flip ? -gx - w : gx) * u;
+          var sy = cy + gy * u;
+          ctx.fillStyle = col;
+          ctx.fillRect(Math.round(sx), Math.round(sy), Math.max(1, Math.round(w * u)), Math.max(1, Math.round(h * u)));
+        }
+
+        // Flapping feathered wings
+        var wRows = [
+          [-12.5, -4, 6.2, 1.8, '#f6f0fa'],
+          [-11.5, -1.9, 5.2, 1.6, '#e0ccef'],
+          [-10, 0.0, 4.2, 1.4, '#cbb0e3'],
+          [5.2, -3.5, 5.0, 1.6, '#ffffff'],
+          [6.2, -1.5, 4.0, 1.4, '#e2cff2']
+        ];
+        for (var i = 0; i < wRows.length; i++) {
+          var wr = wRows[i];
+          var wy = cy + wr[1] * u + flap * (i < 3 ? 0.9 : 0.6);
+          var wx = cx + (flip ? -wr[0] - wr[2] : wr[0]) * u;
+          ctx.fillStyle = wr[4];
+          ctx.fillRect(Math.round(wx), Math.round(wy), Math.max(1, Math.round(wr[2] * u)), Math.max(1, Math.round(wr[3] * u)));
+        }
+
+        // Spiraled golden horn
+        px(1, -12, 1.4, 1.7, '#fff4be');
+        px(0.6, -10.2, 1.8, 1.7, '#f5c75d');
+        px(0.2, -8.4, 2.2, 1.7, '#d9982c');
+
+        // Ears
+        px(-4, -8.2, 2.2, 2.8, body);
+        px(-3.2, -7.5, 1.1, 1.6, '#f0a6c4');
+        px(2.6, -8.2, 2.2, 2.8, body);
+        px(3.2, -7.5, 1.1, 1.6, '#f0a6c4');
+
+        // Pastel rainbow mane
+        px(-3.5, -6.8, 4.2, 2.0, maneA);
+        px(0.8, -6.2, 2.8, 1.8, maneB);
+        px(-6.2, -3.8, 2.2, 4.2, maneC);
+        px(-6.8, 0.4, 2.2, 3.0, maneA);
+
+        // 3D-shaded head with plushie seam
+        px(-4.8, -5.2, 10.6, 7.2, body);
+        px(-3.8, -5.9, 8.6, 1.0, '#ffffff');
+        px(-4.8, 1.2, 10.6, 1.0, shade);
+        px(0.2, -4.6, 0.5, 5.2, 'rgba(130, 96, 126, 0.25)');
+
+        // Eyes & rosy cheeks
+        px(-2.4, -2.4, 1.4, 1.6, '#26142e');
+        px(-2.2, -2.3, 0.5, 0.5, '#ffffff');
+        px(2.1, -2.4, 1.4, 1.6, '#26142e');
+        px(2.3, -2.3, 0.5, 0.5, '#ffffff');
+        px(-3.8, -0.3, 1.6, 1.0, '#f29bc0');
+        px(3.3, -0.3, 1.6, 1.0, '#f29bc0');
+
+        // Body & pastel rainbow tail
+        px(-3.8, 2.4, 8.6, 4.5, body);
+        px(-3.3, 6.3, 7.6, 1.0, shade);
+        px(-7.2, 3.3, 3.0, 1.8, maneB);
+        px(-8.6, 4.8, 2.6, 1.8, maneC);
+
+        // Hooves
+        px(-3.2, 7.4, 2.2, 1.4, '#e8c0d0');
+        px(1.8, 7.4, 2.2, 1.4, '#e8c0d0');
+
+        if (Math.random() < 0.16) {
+          bursts.push({
+            x: cx + (flip ? 1 : -1) * 9 * u + (Math.random() - 0.5) * 6,
+            y: cy + (Math.random() - 0.5) * 12,
+            vx: (flip ? 1 : -1) * (0.2 + Math.random() * 0.35),
+            vy: -0.2 - Math.random() * 0.25,
+            life: 0.9,
+            col: Math.random() < 0.5 ? '#e88fb1' : '#c28ce0',
+            size: Math.random() < 0.5 ? 2.5 : 1.8
+          });
+        }
+      }
+
+      /* ---------------------------------------------------------------------
+         7. SPARKLES & SAFE PROCEDURAL WEB AUDIO
+         --------------------------------------------------------------------- */
+      function spawnBurst(x, y, count) {
+        var cols = ['#e88fb1', '#c28ce0', '#f6e8ee', '#ffd984'];
+        for (var i = 0; i < count; i++) {
+          var a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          var sp = 0.65 + Math.random() * 1.5;
+          bursts.push({
+            x: x, y: y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp - 0.25,
+            life: 1,
+            col: cols[i % cols.length],
+            size: Math.random() < 0.5 ? 3 : 2
+          });
+        }
+      }
+
+      var audioCtx = null;
+      var soundOn = false;
+      var soundTimer = null;
+      var melodyIdx = 0;
+      var MELODY = [
+        523.25, 659.25, 783.99, 987.77,
+        880.00, 659.25, 783.99, 659.25,
+        587.33, 698.46, 880.00, 698.46,
+        523.25, 659.25, 783.99, 1046.50
+      ];
+
+      function playChime(freq, dur) {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+          if (!audioCtx) return;
+
+          var osc = audioCtx.createOscillator();
+          var g = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          g.gain.setValueAtTime(0.001, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.05, audioCtx.currentTime + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+          osc.connect(g);
+          g.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + dur + 0.03);
+        } catch (err) {
+          /* ignore audio errors */
+        }
+      }
+
+      /* ---------------------------------------------------------------------
+         8. SPIN, FORWARD PITCH & 60FPS RENDER LOOP
+         --------------------------------------------------------------------- */
+      var yaw = 0.0;
+      var LOCKED_PITCH = -0.78; // Permanently locked forward tilt so flowers sit ABOVE and face the camera
+      var pitch = LOCKED_PITCH;
+      var autoSpin = true;
+      var isDragging = false;
+      var dragMoved = false;
+      var downX = 0, downY = 0;
+      var lastX = 0, lastY = 0;
+      var velYaw = 0;
+      var animStart = performance.now();
+
+      function render(now) {
+        var elapsed = now - animStart;
+        var bloomProg = clamp(elapsed / 2100, 0, 1);
+
+        // Pitch-black #000000 background
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // Soft ambient dim/recede while the intro speech is active
+        var bouquetAlpha = speechActive ? 0.36 : 1.0;
+
+        // Auto-spin & horizontal-only drag inertia (pitch stays locked)
+        if (!isDragging) {
+          if (Math.abs(velYaw) > 0.0002) {
+            yaw += velYaw;
+            velYaw *= 0.94;
+          } else if (autoSpin) {
+            yaw += 0.007;
+          }
+        }
+        pitch = LOCKED_PITCH;
+
+        var cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        var cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+        var fov = 4.4;
+
+        // Live-project flowerAnchors to screen coordinates (sx, sy, sz) every frame
+        // Step 1: Rotate around local Y-axis (yaw). Step 2: Tilt forward toward camera around X-axis (pitch).
+        for (var a = 0; a < flowerAnchors.length; a++) {
+          var fa = flowerAnchors[a];
+          var arx = fa.ax * cosY + fa.az * sinY;
+          var arz = -fa.ax * sinY + fa.az * cosY;
+          var ary = fa.ay * cosP - arz * sinP;
+          var afz = fa.ay * sinP + arz * cosP;
+          var apersp = fov / (fov - afz);
+          fa.sx = centerX + arx * scale * apersp;
+          fa.sy = centerY + ary * scale * apersp;
+          fa.sz = afz;
+        }
+
+        // Project all 3D woven tiles
+        for (var i = 0; i < tiles.length; i++) {
+          var t = tiles[i];
+          var rx = t.x * cosY + t.z * sinY;
+          var rz = -t.x * sinY + t.z * cosY;
+          var ry = t.y * cosP - rz * sinP;
+          var fz = t.y * sinP + rz * cosP;
+          var persp = fov / (fov - fz);
+          t.px = centerX + rx * scale * persp;
+          t.py = centerY + ry * scale * persp;
+          t.pz = fz;
+          t.ps = persp;
+        }
+
+        tiles.sort(function (a, b) {
+          return a.pz - b.pz;
+        });
+
+        var baseUnit = clamp(scale * 0.0115, 1.15, 2.25);
+        for (var j = 0; j < tiles.length; j++) {
+          var tile = tiles[j];
+          var localT = clamp((bloomProg - tile.order * 0.72) / 0.28, 0, 1);
+          if (localT <= 0) continue;
+
+          var nrx = tile.nx * cosY + tile.nz * sinY;
+          var nrz = -tile.nx * sinY + tile.nz * cosY;
+          var nry = tile.ny * cosP - nrz * sinP;
+          var nfz = tile.ny * sinP + nrz * cosP;
+
+          var ndotl = clamp(nrx * KEY_X + nry * KEY_Y + nfz * KEY_Z, 0, 1);
+          var rim = Math.pow(clamp(nrx * RIM_X + nry * RIM_Y + nfz * RIM_Z, 0, 1), 2) * 0.34;
+          var light = 0.24 + ndotl * 0.80 + rim;
+          var spec = Math.pow(clamp(nfz, 0, 1), 6) * 0.08;
+
+          var cr = clamp(Math.round(tile.r * light + spec * 255), 0, 255);
+          var cg = clamp(Math.round(tile.g * light + spec * 244), 0, 255);
+          var cb = clamp(Math.round(tile.b * light + spec * 250), 0, 255);
+
+          var ease = 1 - Math.pow(1 - localT, 3);
+          var sw, sh;
+          if (tile.type === 'wrapH' || tile.type === 'baseH') {
+            // Crisp alternating horizontal basket-weave micro-bricks with 1px dark gap
+            sw = Math.max(2.0, 4.0 * baseUnit * tile.ps - 1.0);
+            sh = Math.max(1.2, 2.2 * baseUnit * tile.ps - 0.8);
+          } else if (tile.type === 'wrapV' || tile.type === 'baseV') {
+            // Crisp alternating vertical basket-weave micro-bricks with 1px dark gap
+            sw = Math.max(1.2, 2.2 * baseUnit * tile.ps - 0.8);
+            sh = Math.max(2.0, 4.0 * baseUnit * tile.ps - 1.0);
+          } else if (tile.type === 'ribbon') {
+            sw = Math.max(1.6, 2.8 * baseUnit * tile.ps - 0.5);
+            sh = Math.max(1.6, 2.4 * baseUnit * tile.ps - 0.5);
+          } else {
+            sw = Math.max(1.6, 3.0 * tile.size * baseUnit * tile.ps - 0.5);
+            sh = Math.max(1.6, 2.6 * tile.size * baseUnit * tile.ps - 0.5);
+          }
+
+          ctx.globalAlpha = ease * bouquetAlpha;
+          ctx.fillStyle = 'rgb(' + cr + ',' + cg + ',' + cb + ')';
+          ctx.fillRect(Math.round(tile.px - sw * 0.5), Math.round(tile.py - sh * 0.5 + (1 - ease) * 14), sw, sh);
+        }
+        ctx.globalAlpha = 1;
+
+        // Two flying winged unicorn plushies outside upper-left & upper-right
+        var uniP = clamp((elapsed - 1000) / 850, 0, 1);
+        var uniEase = 1 - Math.pow(1 - uniP, 3);
+        if (uniEase > 0) {
+          var unit = clamp(scale * 0.020, 1.8, 3.3);
+          var distX = Math.min(viewW * 0.39, scale * 1.72);
+          var targetLX = centerX - distX + Math.sin(now * 0.0015) * 5;
+          var targetRX = centerX + distX + Math.cos(now * 0.0014) * 5;
+          var uY = centerY - scale * 0.56 + Math.cos(now * 0.0021) * 7;
+
+          var lx = -54 + (targetLX + 54) * uniEase;
+          var rx = (viewW + 54) + (targetRX - (viewW + 54)) * uniEase;
+
+          unicornHits[0].x = lx; unicornHits[0].y = uY;
+          unicornHits[1].x = rx; unicornHits[1].y = uY + Math.sin(now * 0.0018) * 5;
+
+          drawUnicorn(lx, uY, unit, false, now * 0.0095, false);
+          drawUnicorn(rx, unicornHits[1].y, unit, true, now * 0.0095 + 1.5, true);
+        }
+
+        // Update & draw sparkle particles
+        for (var bi = bursts.length - 1; bi >= 0; bi--) {
+          var bp = bursts[bi];
+          bp.x += bp.vx;
+          bp.y += bp.vy;
+          bp.life -= 0.026;
+          if (bp.life <= 0) {
+            bursts.splice(bi, 1);
+            continue;
+          }
+          ctx.globalAlpha = bp.life;
+          ctx.fillStyle = bp.col;
+          ctx.fillRect(Math.round(bp.x), Math.round(bp.y), bp.size, bp.size);
+        }
+        ctx.globalAlpha = 1;
+
+        requestAnimationFrame(render);
+      }
+
+      /* ---------------------------------------------------------------------
+         9. RELIABLE FLOWER HIT TESTING & POINTER HANDLERS
+         --------------------------------------------------------------------- */
+      function findHitFlower(cx, cy) {
+        var sorted = flowerAnchors.slice().sort(function (a, b) {
+          return b.sz - a.sz;
+        });
+        for (var i = 0; i < sorted.length; i++) {
+          var fa = sorted[i];
+          if (Math.hypot(cx - fa.sx, cy - fa.sy) <= 40) {
+            return fa;
+          }
+        }
+        return null;
+      }
+
+      function onPointerDown(e) {
+        isDragging = true;
+        dragMoved = false;
+        downX = e.clientX;
+        downY = e.clientY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        velYaw = 0;
+        canvas.style.cursor = 'grabbing';
+      }
+
+      function onPointerMove(e) {
+        var rect = canvas.getBoundingClientRect();
+        var cx = e.clientX - rect.left;
+        var cy = e.clientY - rect.top;
+
+        if (!isDragging) {
+          var overFlower = findHitFlower(cx, cy);
+          var overUnicorn = false;
+          for (var u = 0; u < unicornHits.length; u++) {
+            if (Math.hypot(cx - unicornHits[u].x, cy - unicornHits[u].y) <= unicornHits[u].r) {
+              overUnicorn = true;
+              break;
+            }
+          }
+          canvas.style.cursor = (overFlower || overUnicorn) ? 'pointer' : 'grab';
+          return;
+        }
+
+        var dx = e.clientX - lastX;
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) >= 12) {
+          dragMoved = true;
+        }
+        lastX = e.clientX;
+        lastY = e.clientY;
+        // Horizontal-only spinning; pitch remains strictly locked at LOCKED_PITCH
+        velYaw = dx * 0.0085;
+        yaw += velYaw;
+      }
+
+      function onPointerUp(e) {
+        if (!isDragging) return;
+        isDragging = false;
+        canvas.style.cursor = 'grab';
+        if (dragMoved) return;
+
+        var rect = canvas.getBoundingClientRect();
+        var cx = e.clientX - rect.left;
+        var cy = e.clientY - rect.top;
+
+        for (var u = 0; u < unicornHits.length; u++) {
+          var uh = unicornHits[u];
+          if (Math.hypot(cx - uh.x, cy - uh.y) <= uh.r) {
+            spawnBurst(uh.x, uh.y, 16);
+            playChime(880, 0.25);
+            showToast(uh.msg);
+            return;
+          }
+        }
+
+        var hitFlower = findHitFlower(cx, cy);
+        if (hitFlower) {
+          spawnBurst(hitFlower.sx, hitFlower.sy, 18);
+          playChime(783.99, 0.25);
+          showFlowerNote(hitFlower.noteIdx, hitFlower.label);
+        }
+      }
+
+      function showFlowerNote(idx, label) {
+        var notes = gift.flowerNotes.length ? gift.flowerNotes : DEFAULT_FLOWER_NOTES;
+        var safeIdx = Math.abs(idx) % notes.length;
+        lastFlowerIdx = safeIdx;
+        flowerNameEl.textContent = label || FLOWER_TITLES[safeIdx % FLOWER_TITLES.length];
+        flowerNoteText.textContent = notes[safeIdx];
+        flowerModal.classList.add('open');
+      }
+
+      canvas.addEventListener('pointerdown', onPointerDown);
+      canvas.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', function () {
+        isDragging = false;
+        canvas.style.cursor = 'grab';
+      });
+
+      /* ---------------------------------------------------------------------
+         10. HUD & MODAL LISTENERS
+         --------------------------------------------------------------------- */
+      spinBtn.addEventListener('click', function () {
+        autoSpin = !autoSpin;
+        spinLbl.textContent = autoSpin ? 'Spin' : 'Paused';
+        spinIcon.innerHTML = autoSpin ? '&#10227;' : '&#9208;';
+      });
+
+      replayBtn.addEventListener('click', function () {
+        animStart = performance.now();
+        bursts = [];
+        playChime(523.25, 0.2);
+      });
+
+      /* ---------------------------------------------------------------------
+         9B. RETRO 16-BIT RPG INTRO SPEECH & PIXELATED KENNETH AVATAR
+         --------------------------------------------------------------------- */
+      var speechActive = true;
+      var speechPageIdx = 0;
+      var speechCharIdx = 0;
+      var speechTyping = false;
+      var speechTimer = null;
+      var mouthOpen = false;
+      var avatarAnimFrame = 0;
+
+      function getSpeechPages() {
+        return DEFAULT_FLOWER_NOTES.slice();
+      }
+
+      var voiceMuted = false;
+
+      function ensureAudioCtx() {
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (err) {
+          /* ignore audio unlock errors */
+        }
+        return audioCtx;
+      }
+
+      function playTalkBlip(ch) {
+        if (voiceMuted) return;
+        // Skip silent punctuation / whitespace so the voice has natural speech rhythm
+        if (!ch || /[\s.,!?;:'"()-]/.test(ch)) return;
+        try {
+          var ac = ensureAudioCtx();
+          if (!ac) return;
+
+          var now = ac.currentTime;
+          var lower = ch.toLowerCase();
+          var isVowel = 'aeiou'.indexOf(lower) !== -1;
+
+          // Lighter, friendly youthful male RPG pitch (210–275 Hz) with vowel lift
+          var vowelShift = { a: 14, e: 26, i: 38, o: 8, u: -4 };
+          var codeVar = ((ch.charCodeAt(0) * 13) % 30) - 15;
+          var baseFreq = 228 + codeVar + (isVowel ? vowelShift[lower] : 0);
+
+          // Main oscillator: bright retro sawtooth/square blend smoothed by a formant filter
+          var osc = ac.createOscillator();
+          osc.type = isVowel ? 'sawtooth' : 'square';
+          osc.frequency.setValueAtTime(baseFreq * 1.07, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.96, now + 0.048);
+
+          // Soft harmonic layer (triangle at same pitch instead of deep sub-octave)
+          var body = ac.createOscillator();
+          body.type = 'triangle';
+          body.frequency.setValueAtTime(baseFreq, now);
+
+          // Vocal formant filter sweeps slightly to mimic talking
+          var filter = ac.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.Q.setValueAtTime(isVowel ? 3.6 : 1.8, now);
+          var cutoffStart = isVowel ? 1450 : 980;
+          var cutoffEnd = isVowel ? 720 : 480;
+          filter.frequency.setValueAtTime(cutoffStart, now);
+          filter.frequency.exponentialRampToValueAtTime(cutoffEnd, now + 0.052);
+
+          var mainGain = ac.createGain();
+          var peak = isVowel ? 0.24 : 0.15;
+          mainGain.gain.setValueAtTime(0.001, now);
+          mainGain.gain.exponentialRampToValueAtTime(peak, now + 0.006);
+          mainGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+
+          var bodyGain = ac.createGain();
+          bodyGain.gain.setValueAtTime(0.001, now);
+          bodyGain.gain.exponentialRampToValueAtTime(peak * 0.6, now + 0.006);
+          bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+          osc.connect(filter);
+          body.connect(bodyGain);
+          filter.connect(mainGain);
+          mainGain.connect(ac.destination);
+          bodyGain.connect(ac.destination);
+
+          osc.start(now);
+          body.start(now);
+          osc.stop(now + 0.06);
+          body.stop(now + 0.055);
+        } catch (err) {
+          /* ignore audio errors */
+        }
+      }
+
+      function drawKennethAvatar(now) {
+        if (!kennethCtx) return;
+        var k = kennethCtx;
+        k.clearRect(0, 0, 48, 52);
+
+        function p(x, y, w, h, c) {
+          k.fillStyle = c;
+          k.fillRect(x, y, w, h);
+        }
+
+        // Light blue-white t-shirt & shoulders
+        p(10, 38, 28, 14, '#d8e6f2');
+        p(12, 36, 24, 4, '#eef6fc');
+        p(10, 38, 3, 14, '#adc4d8');
+        p(35, 38, 3, 14, '#adc4d8');
+        // Shirt collar
+        p(18, 36, 12, 2, '#9db4c9');
+        p(20, 38, 8, 2, '#f1c29b');
+
+        // Neck
+        p(20, 32, 8, 6, '#e3ad84');
+        p(21, 32, 6, 3, '#cc9268');
+
+        // Messy curly dark hair (back volume)
+        p(10, 14, 28, 16, '#1a141c');
+        p(8, 18, 4, 10, '#231b26');
+        p(36, 18, 4, 10, '#231b26');
+        p(9, 26, 4, 4, '#1a141c');
+        p(35, 26, 4, 4, '#1a141c');
+
+        // Face oval
+        p(14, 18, 20, 15, '#f2c39d');
+        p(16, 32, 16, 2, '#e3ad84');
+        // Ears
+        p(12, 23, 2, 5, '#e3ad84');
+        p(34, 23, 2, 5, '#e3ad84');
+
+        // Messy bangs peeking beneath cap brim
+        p(13, 16, 22, 4, '#1f1822');
+        p(15, 19, 3, 2, '#1f1822');
+        p(21, 19, 4, 2, '#2a212e');
+        p(28, 19, 4, 2, '#1f1822');
+
+        // Left eye (warm dark brown, subtle sparkle)
+        p(17, 23, 3, 3, '#26142e');
+        p(17, 23, 1, 1, '#ffffff');
+        // Right eye (cute winking expression)
+        p(27, 24, 4, 1, '#26142e');
+        p(28, 23, 2, 1, '#26142e');
+        // Eyebrows
+        p(16, 21, 5, 1, '#1a141c');
+        p(27, 21, 5, 1, '#1a141c');
+
+        // Rosy cheeks
+        p(15, 27, 3, 2, '#f09cb8');
+        p(30, 27, 3, 2, '#f09cb8');
+
+        // Nose
+        p(23, 25, 2, 2, '#d99e76');
+
+        // Animated mouth (opens & closes smoothly while talking)
+        if (mouthOpen && speechTyping) {
+          p(21, 29, 6, 3, '#8f394e');
+          p(22, 30, 4, 1, '#e87c96');
+        } else {
+          p(21, 29, 6, 1, '#8f394e');
+          p(20, 28, 1, 1, '#b8687a');
+          p(27, 28, 1, 1, '#b8687a');
+        }
+
+        // One hand raised casually near chin
+        p(27, 31, 6, 5, '#f2c39d');
+        p(25, 30, 3, 3, '#f2c39d');
+        p(25, 33, 2, 3, '#e3ad84');
+        p(32, 33, 5, 7, '#f2c39d');
+        p(33, 38, 6, 5, '#e3ad84');
+
+        // Black baseball cap with white trim/stripes
+        p(12, 6, 24, 10, '#181a24');
+        p(15, 4, 18, 3, '#222636');
+        // White cap stripes
+        p(22, 5, 2, 5, '#f2f4f8');
+        p(25, 5, 2, 5, '#f2f4f8');
+        // Curved brim with crisp white edge trim
+        p(10, 14, 28, 3, '#10121a');
+        p(11, 16, 26, 1, '#f0f2f7');
+
+        // Tiny cute white cat sticker on the brim (with pink bow)
+        p(29, 10, 5, 4, '#ffffff');
+        p(29, 9, 1, 1, '#ffffff');
+        p(33, 9, 1, 1, '#ffffff');
+        p(30, 11, 1, 1, '#26142e');
+        p(32, 11, 1, 1, '#26142e');
+        p(32, 9, 2, 1, '#ff77a8');
+
+        // Floating blinking sparkles & rising pink pixel hearts around Kenneth
+        var phase = (now || 0) * 0.004;
+        var hy1 = 10 - ((phase * 6) % 10);
+        var hy2 = 16 - (((phase + 2) * 5) % 10);
+        k.fillStyle = Math.sin(phase * 2) > 0 ? '#ffd984' : '#ffffff';
+        k.fillRect(4, Math.round(8 + Math.sin(phase) * 2), 2, 2);
+        k.fillRect(41, Math.round(12 + Math.cos(phase) * 2), 2, 2);
+
+        k.fillStyle = '#e88fb1';
+        k.fillRect(3, Math.round(hy1), 2, 2);
+        k.fillRect(5, Math.round(hy1), 2, 2);
+        k.fillRect(4, Math.round(hy1 + 1), 2, 2);
+
+        k.fillStyle = '#c28ce0';
+        k.fillRect(41, Math.round(hy2), 2, 2);
+        k.fillRect(43, Math.round(hy2), 2, 2);
+        k.fillRect(42, Math.round(hy2 + 1), 2, 2);
+      }
+
+      function animateAvatar(now) {
+        drawKennethAvatar(now);
+        if (speechActive) {
+          avatarAnimFrame = requestAnimationFrame(animateAvatar);
+        }
+      }
+
+      function renderSpeechPage(idx) {
+        var pages = getSpeechPages();
+        speechPageIdx = clamp(idx, 0, pages.length - 1);
+        var fullText = pages[speechPageIdx];
+        speechCharIdx = 0;
+        speechTyping = true;
+        mouthOpen = true;
+        clearInterval(speechTimer);
+
+        if (speechPageInd) speechPageInd.textContent = (speechPageIdx + 1) + ' / ' + pages.length;
+        if (speechNextBtn) speechNextBtn.style.display = speechPageIdx < pages.length - 1 ? 'inline-block' : 'none';
+        if (speechReceiveBtn) speechReceiveBtn.style.display = speechPageIdx === pages.length - 1 ? 'inline-block' : 'none';
+        if (avatarWrap) avatarWrap.classList.add('talking');
+
+        speechTextEl.innerHTML = '<span class="rpg-cursor"></span>';
+
+        speechTimer = setInterval(function () {
+          speechCharIdx++;
+          var shown = fullText.slice(0, speechCharIdx);
+          speechTextEl.textContent = shown;
+          var cur = document.createElement('span');
+          cur.className = 'rpg-cursor';
+          speechTextEl.appendChild(cur);
+
+          mouthOpen = (speechCharIdx % 3) !== 0;
+          playTalkBlip(fullText.charAt(speechCharIdx - 1));
+
+          if (speechCharIdx >= fullText.length) {
+            finishTyping();
+          }
+        }, 38);
+      }
+
+      function finishTyping() {
+        var pages = getSpeechPages();
+        clearInterval(speechTimer);
+        speechTyping = false;
+        mouthOpen = false;
+        if (avatarWrap) avatarWrap.classList.remove('talking');
+        if (speechTextEl) {
+          speechTextEl.textContent = pages[speechPageIdx];
+          var cur = document.createElement('span');
+          cur.className = 'rpg-cursor';
+          speechTextEl.appendChild(cur);
+        }
+      }
+
+      function startSpeechIntro() {
+        speechActive = true;
+        if (speechOverlay) speechOverlay.classList.remove('hidden');
+        renderSpeechPage(0);
+        cancelAnimationFrame(avatarAnimFrame);
+        avatarAnimFrame = requestAnimationFrame(animateAvatar);
+      }
+
+      function endSpeechIntro() {
+        clearInterval(speechTimer);
+        speechTyping = false;
+        mouthOpen = false;
+        speechActive = false;
+        if (avatarWrap) avatarWrap.classList.remove('talking');
+        if (speechOverlay) speechOverlay.classList.add('hidden');
+        cancelAnimationFrame(avatarAnimFrame);
+
+        animStart = performance.now();
+        bursts = [];
+        spawnBurst(centerX, centerY - scale * 0.15, 28);
+        playChime(523.25, 0.25);
+        setTimeout(function () { playChime(659.25, 0.25); }, 110);
+        setTimeout(function () { playChime(783.99, 0.35); }, 220);
+      }
+
+      if (replaySpeechBtn) {
+        replaySpeechBtn.addEventListener('click', startSpeechIntro);
+      }
+      if (skipSpeechBtn) {
+        skipSpeechBtn.addEventListener('click', endSpeechIntro);
+      }
+      if (speechNextBtn) {
+        speechNextBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          ensureAudioCtx();
+          if (speechTyping) {
+            finishTyping();
+          } else {
+            renderSpeechPage(speechPageIdx + 1);
+          }
+        });
+      }
+      if (speechReceiveBtn) {
+        speechReceiveBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          ensureAudioCtx();
+          endSpeechIntro();
+        });
+      }
+      if (dialogueBox) {
+        dialogueBox.addEventListener('click', function () {
+          ensureAudioCtx();
+          var pages = getSpeechPages();
+          if (speechTyping) {
+            finishTyping();
+          } else if (speechPageIdx < pages.length - 1) {
+            renderSpeechPage(speechPageIdx + 1);
+          }
+        });
+      }
+
+      soundBtn.addEventListener('click', function () {
+        soundOn = !soundOn;
+        voiceMuted = !soundOn;
+        ensureAudioCtx();
+        soundIcon.innerHTML = soundOn ? '&#127925;' : '&#128263;';
+        soundLbl.textContent = soundOn ? 'Sound On' : 'Sound';
+        clearInterval(soundTimer);
+        if (soundOn) {
+          melodyIdx = 0;
+          playChime(MELODY[melodyIdx++ % MELODY.length], 0.55);
+          soundTimer = setInterval(function () {
+            playChime(MELODY[melodyIdx++ % MELODY.length], 0.55);
+          }, 430);
+        }
+      });
+
+      letterBtn.addEventListener('click', function () {
+        letterModal.classList.add('open');
+        playChime(659.25, 0.25);
+      });
+      closeLetterBtn.addEventListener('click', function () {
+        letterModal.classList.remove('open');
+      });
+      letterModal.addEventListener('click', function (e) {
+        if (e.target === letterModal) letterModal.classList.remove('open');
+      });
+      hugBtn.addEventListener('click', function () {
+        letterModal.classList.remove('open');
+        spawnBurst(centerX, centerY - scale * 0.2, 22);
+        playChime(1046.5, 0.35);
+        showToast('Biggest hug sent!');
+      });
+
+      closeFlowerBtn.addEventListener('click', function () {
+        flowerModal.classList.remove('open');
+      });
+      flowerModal.addEventListener('click', function (e) {
+        if (e.target === flowerModal) flowerModal.classList.remove('open');
+      });
+      nextFlowerBtn.addEventListener('click', function () {
+        showFlowerNote(lastFlowerIdx + 1);
+      });
+
+      shareBtn.addEventListener('click', function () {
+        syncGiftUI();
+        shareModal.classList.add('open');
+      });
+      closeShareBtn.addEventListener('click', function () {
+        shareModal.classList.remove('open');
+      });
+      shareModal.addEventListener('click', function (e) {
+        if (e.target === shareModal) shareModal.classList.remove('open');
+      });
+
+      copyShareBtn.addEventListener('click', function () {
+        var parsedNotes = inFlowerNotes.value
+          .split('\n')
+          .map(function (s) { return s.trim(); })
+          .filter(Boolean);
+
+        gift = {
+          title: inTitle.value.trim() || DEFAULTS.title,
+          sender: inSender.value.trim() || DEFAULTS.sender,
+          note: inNote.value.trim() || DEFAULTS.note,
+          flowerNotes: parsedNotes.length ? parsedNotes : DEFAULT_FLOWER_NOTES.slice()
+        };
+        syncGiftUI();
+
+        var url = window.location.href.split('#')[0] + '#' + encodeState(gift);
+        try {
+          window.history.replaceState({}, '', url);
+        } catch (err) {
+          /* ignore iframe restriction */
+        }
+
+        var copied = false;
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = url;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (err) {
+          copied = false;
+        }
+
+        shareModal.classList.remove('open');
+        showToast(copied ? 'Share link copied to clipboard!' : 'Link updated! Copy from the address bar.');
+      });
+
+      /* ---------------------------------------------------------------------
+         11. INIT & START
+         --------------------------------------------------------------------- */
+      buildWrapperAndHandle();
+      buildFlowerDome();
+      syncGiftUI();
+      resizeCanvas();
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('hashchange', function () {
+        gift = loadGiftState();
+        syncGiftUI();
+      });
+
+      animStart = performance.now();
+      requestAnimationFrame(render);
+      startSpeechIntro();
+    })();
+  </script>
+</body>
+</html>
